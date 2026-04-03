@@ -1,0 +1,90 @@
+// CONSTRUIR PAYLOAD JSON2VIDEO - COBERTURA COMPLETA
+
+const firstItem = $input.first().json;
+if (!firstItem.videos) {
+  return [];
+}
+
+const audioData = $('Subir archivo a tmpfiles').first().json;
+const audioUrl = audioData.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+
+const pexelsResults = $input.all().map(item => item.json);
+const numBrolls = pexelsResults.length;
+
+const duracionTotal = 45; // Un poco más para asegurar cobertura
+const duracionPorEscena = Math.floor(duracionTotal / numBrolls);
+
+const elements = [];
+
+// AUDIO
+elements.push({
+  type: "audio",
+  src: audioUrl,
+  start: 0,
+  duration: -1,
+  volume: 1
+});
+
+// B-ROLLS
+pexelsResults.forEach((pexelsData, idx) => {
+  const startTime = idx * duracionPorEscena;
+  const esUltimo = idx === numBrolls - 1;
+  
+  const videos = pexelsData.videos || [];
+  if (videos.length === 0) return;
+  
+  const video = videos[0];
+  const videoFiles = video.video_files || [];
+  if (videoFiles.length === 0) return;
+  
+  let bestFile = videoFiles.find(f => f.width === 1080 && f.height === 1920)
+    || videoFiles.find(f => f.height > f.width && f.quality === 'hd')
+    || videoFiles.find(f => f.height > f.width)
+    || videoFiles[0];
+  
+  if (!bestFile?.link) return;
+  
+  elements.push({
+    type: "video",
+    src: bestFile.link,
+    start: startTime,
+    duration: esUltimo ? -2 : duracionPorEscena, // -2 = hasta el final del scene/movie
+    "z-index": 0,
+    resize: "cover",
+    muted: true,
+    loop: -1
+  });
+  
+  console.log('B-roll ' + (idx+1) + ': ' + startTime + 's - ' + (esUltimo ? 'FIN' : (startTime + duracionPorEscena) + 's'));
+});
+
+// SUBTITULOS
+elements.push({
+  type: "subtitles",
+  language: "es",
+  settings: {
+    style: "boxed-word",
+    position: "bottom-center",
+    "font-family": "Montserrat",
+    "font-size": 60,
+    "font-weight": "700",
+    "line-color": "#FFFFFF",
+    "word-color": "#FFFF00",
+    "box-color": "#000000",
+    "max-words-per-line": 4
+  }
+});
+
+const payload = {
+  resolution: "custom",
+  width: 1080,
+  height: 1920,
+  quality: "high",
+  fps: 30,
+  scenes: [{
+    elements: elements,
+    duration: -1
+  }]
+};
+
+return [{ json: { json2video_payload: payload } }];
